@@ -9,7 +9,7 @@
 // This program only copies that image to the output directory, so
 // both runs write byte-identical files with no network and no
 // randomness. It runs on Node 22 with the standard library only.
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +19,25 @@ function outputDir(): string {
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
 const target = outputDir();
+const source = join(repoRoot, 'entry.png');
+const dest = join(target, 'entry.png');
 
 mkdirSync(target, { recursive: true });
-copyFileSync(join(repoRoot, 'entry.png'), join(target, 'entry.png'));
+copyFileSync(source, dest);
+
+// Verify the copy landed whole: a silent partial copy would pass
+// unnoticed otherwise. Fail loudly if the destination is missing
+// or its size differs from the source.
+const sourceBytes = statSync(source).size;
+let destBytes: number;
+try {
+  destBytes = statSync(dest).size;
+} catch {
+  throw new Error(`copy failed: ${dest} does not exist after copying ${source}`);
+}
+if (destBytes !== sourceBytes) {
+  throw new Error(
+    `copy incomplete: ${dest} is ${destBytes} bytes, expected ${sourceBytes} bytes from ${source}`,
+  );
+}
+console.log(`copied ${sourceBytes} bytes to ${target}`);
